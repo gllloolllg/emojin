@@ -45,6 +45,7 @@ async def main():
    await ctx.add_init_script(mock)
    await ctx.route('https://**/*',lambda r:r.abort())
    served=SOURCE.replace('createCloud().then(cloud=>{','Promise.resolve(window.mockCloud).then(cloud=>{')
+   served=served.replace('function setCaption(text) {','window.testCaption=text=>setCaption(text);window.testCaptionRich=lines=>setCaptionRich(lines);\nfunction setCaption(text) {')
    # Keep the award animation long enough for a real tap after Playwright's stability check.
    served=served.replace('const wait = ms / replaySpeed;','const wait = Math.min(ms / replaySpeed, ms === 700 ? 200 : 12);')
    served=served.replace('function paintBattle(states) {',r'''function paintBattle(states) {
@@ -148,6 +149,18 @@ async def main():
     await page.wait_for_function("document.querySelector('#battleCount').textContent.includes('1 / 4')")
     assert await page.locator('#speedButton').text_content()==str(speed)+'×'
    await page.screenshot(path=f'/tmp/emojin-speed-8-{WIDTH}.png')
+   # Exercise the real caption setters, including transitions back to a single line.
+   await page.evaluate("document.querySelector('#skipButton').click()")
+   await page.wait_for_function("!document.querySelector('#battleNext').disabled")
+   for text in ['攻撃を受けた','🛡️ カエルンの防御成功','1行目\n2行目','実況の1行表示']:
+    await page.evaluate('text=>testCaption(text)',text)
+    assert await page.locator('#battleCaption .caption-line').count()==len(text.split('\n'))
+   for lines in [['攻撃で <span class="caption-heart-group"><svg class="heart" viewBox="0 0 24 24"><path d="M2 2 L20 20"/></svg></span>'],['1行目','2行目']]:
+    await page.evaluate('lines=>testCaptionRich(lines)',lines)
+    assert await page.locator('#battleCaption').evaluate('el=>{const r=el.getBoundingClientRect();return [...el.querySelectorAll(".caption-line,svg")].every(x=>{const b=x.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom;});}')
+   await page.evaluate("testCaption('🛡️ カエルンの防御成功')")
+   assert await page.locator('#battleCaption').evaluate('el=>getComputedStyle(el).display==="flex"&&getComputedStyle(el).flexDirection==="column"')
+   await page.screenshot(path=f'/tmp/emojin-caption-{WIDTH}.png')
    assert not errors,errors
    print(f'PASS {WIDTH}x{HEIGHT}: old log, ten turns, skip waits for tap with final dice/rewards, persistent rewards, counter {PRIOR} to {PRIOR+1}, fifth-or-later new skull retires, grandfathered winner keeps nine skulls, legend, 1/2/4/6/8 cycle and 6/8 reload persistence, no replay writes, no skulls in town, separated record/HP, larger numbers inside star, menu and triangle attached to battle button')
    await browser.close()

@@ -3475,7 +3475,12 @@ async function playEvent(ev) {
   if(ev.type==='curseApply')focusBattleSlots(ev.side,['curse']);
   try {await renderBattleEvent(ev);} finally {clearBattleSlotFocus();}
 }
-function setCaption(text) { $("battleCaption").textContent=text; }
+function setCaption(text) {
+  const lines=String(text).split('\n').map(line=>{
+    const span=document.createElement('span');span.className='caption-line';span.textContent=line;return span;
+  });
+  $('battleCaption').replaceChildren(...lines);
+}
 function setCaptionRich(lines) {
   // All names passed by callers are escaped; SVG is generated locally.
   $("battleCaption").innerHTML=(Array.isArray(lines)?lines:[lines]).map(line=>`<span class="caption-line">${line}</span>`).join("");

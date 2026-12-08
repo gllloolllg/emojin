@@ -452,6 +452,10 @@ button.slot:active{transform:scale(.89)}
 .archive-track{height:100%;width:100%;display:flex;transition:transform .38s cubic-bezier(.2,.75,.25,1)}
 .archive-pane{height:100%;min-width:100%;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px 24px;scrollbar-width:thin}
 .archive-pane .archive-entry{background:var(--bg)}
+.zukan-progress{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.zukan-progress-track{flex:1;min-width:0;height:8px;background:var(--surface);overflow:hidden}
+.zukan-progress-track>span{display:block;height:100%;background:var(--rose-light)}
+.zukan-progress-count{flex:none;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
 .zukan-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 6px}
 .zukan-cell{display:grid;place-items:center;aspect-ratio:1;font-size:clamp(26px,8vw,42px);line-height:1.2;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
 .zukan-cell.is-locked{opacity:.35}

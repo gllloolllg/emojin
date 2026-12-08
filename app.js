@@ -1581,7 +1581,8 @@ async function loadZukan(panel) {
     const emojins=await cloud.getGeneratedEmojins(),generated=new Set(emojins.map(e=>e.emoji));
     if(!panel.isConnected)return;
     pane.zukanEmojins=emojins;
-    pane.innerHTML=`<div class="zukan-grid" role="list" aria-label="生成した絵文字">${E.EMOJIS.map(emoji=>{
+    const total=E.EMOJIS.length,collected=E.EMOJIS.filter(emoji=>generated.has(emoji)).length;
+    pane.innerHTML=`<div class="zukan-progress"><div class="zukan-progress-track" role="progressbar" aria-label="ズカン収集率" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${collected}"><span style="width:${total?collected/total*100:0}%"></span></div><span class="zukan-progress-count">${collected}/${total}</span></div><div class="zukan-grid" role="list" aria-label="生成した絵文字">${E.EMOJIS.map(emoji=>{
       const unlocked=generated.has(emoji);
       return `<span class="zukan-cell${unlocked?'':' is-locked'}" role="listitem" aria-label="${unlocked?esc(emoji):'未生成'}">${unlocked?`<button type="button" data-zukan-emoji="${esc(emoji)}" aria-label="${esc(emoji)}のエモジンを見る" aria-haspopup="dialog">${emoji}</button>`:'🥚'}</span>`;
     }).join('')}</div>`;

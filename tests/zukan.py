@@ -47,6 +47,10 @@ async def main():
     await page.wait_for_selector('.zukan-grid');await page.wait_for_timeout(450)
     assert await page.locator('.archive-heading').text_content()=='ズカン'
     catalog=await page.evaluate('EmojinEngine.EMOJIS');assert len(set(catalog))==len(catalog)
+    assert await page.locator('.zukan-progress-count').text_content()==f'3/{len(catalog)}'
+    assert await page.get_by_role('progressbar',name='ズカン収集率').get_attribute('aria-valuenow')=='3'
+    track=await page.locator('.zukan-progress-track').bounding_box();count=await page.locator('.zukan-progress-count').bounding_box()
+    assert count['x']>=track['x']+track['width']
     cells=page.locator('.zukan-cell');assert await cells.count()==len(catalog)
     assert await page.locator('.zukan-cell:not(.is-locked)').all_text_contents()==[e for e in catalog if e in ['🦐','🐸','🤡']]
     assert set(await page.locator('.zukan-cell.is-locked').all_text_contents())=={'🥚'}
@@ -113,8 +117,15 @@ async def main():
     assert await page.locator('.archive-heading').text_content()=='マイエモジン'
     assert await page.locator('.zukan-grid').count()==0
     await page.evaluate('generated=[]');await page.get_by_role('tab',name='ズカン').tap();await page.wait_for_selector('.zukan-grid')
+    assert await page.locator('.zukan-progress-count').text_content()==f'0/{len(catalog)}'
+    assert await page.locator('.zukan-progress-track>span').evaluate('el=>el.style.width')=='0%'
     assert await page.locator('.zukan-cell.is-locked').count()==len(catalog)
     assert await page.locator('.zukan-cell:not(.is-locked)').count()==0
+    await close_archive();await page.evaluate('generated=[...EmojinEngine.EMOJIS,...EmojinEngine.EMOJIS]')
+    await open_archive();await page.get_by_role('tab',name='ズカン').tap();await page.wait_for_selector('.zukan-grid')
+    assert await page.locator('.zukan-progress-count').text_content()==f'{len(catalog)}/{len(catalog)}'
+    assert await page.locator('.zukan-progress-track>span').evaluate('el=>el.style.width')=='100%'
+    await page.screenshot(path=f'/tmp/emojin-zukan-progress-{width}.png')
     assert not errors,errors
     print(f'PASS {width}x{height}: fourth tab/five columns, locked eggs inert, single/multiple details with side arrows, active/dead/legend pagination, golden theme, skill popover, focus/tab restoration, no per-page fetch, swipe/keyboard, scroll, reopen, failure/stale isolation',flush=True)
     await ctx.close()

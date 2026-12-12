@@ -102,6 +102,30 @@ async def main():
    await legacy.set_offline(True);await migrated.reload()
    assert await migrated.evaluate('shellVersion')==2 and await migrated.evaluate('slotEngineVersion')==2
    await legacy.close()
+   # A blocked daily-draw client never becomes idle: closing every old client
+   # must activate the freshly staged worker without an APPLY_SHELL message.
+   STATE.update(version=1,legacy=False)
+   recovery=await browser.new_context()
+   blocked=await recovery.new_page();await blocked.goto(url)
+   await blocked.wait_for_function('!!navigator.serviceWorker.controller')
+   STATE['version']=2
+   await blocked.evaluate('async()=>await (await navigator.serviceWorker.getRegistration()).update()')
+   await blocked.wait_for_function('async()=>!!(await navigator.serviceWorker.getRegistration()).waiting')
+   assert await blocked.evaluate('busy && shellVersion===1')
+   staged=None
+   for worker in recovery.service_workers:
+    if await worker.evaluate('self.testWorkerVersion')==2:staged=worker
+   assert staged is not None
+   await blocked.close()
+   await staged.evaluate('''()=>new Promise(resolve=>{
+    if(!self.registration.waiting)resolve();else self.addEventListener('activate',()=>resolve(),{once:true});
+   })''')
+   reopened=await recovery.new_page();await reopened.goto(url)
+   await reopened.wait_for_function('!!navigator.serviceWorker.controller')
+   assert await reopened.evaluate('shellVersion===2 && slotEngineVersion===2')
+   await recovery.set_offline(True);await reopened.reload()
+   assert await reopened.evaluate('shellVersion===2 && slotEngineVersion===2')
+   await recovery.close()
    await browser.close()
    print('PASS real PWA: busy tabs keep old shell; idle tab safely updates; new worker waits for old clients; fresh/offline pages receive complete adventure shell, including offline iframe assets; failed engine download cannot apply a partial shell')
  finally:server.shutdown()

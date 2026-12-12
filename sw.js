@@ -1,4 +1,6 @@
 /* A complete shell is staged first and selected only when the UI can reload. */
+// 2026-12-12 recovery: reinstall the corrected sizing shell even when an old
+// daily-draw screen blocks UI reload. Activate only after all old clients close.
 const BASE = new URL('./', self.location.href);
 // Isolate the complete adventure shell from older workers during safe updates.
 const PREFIX = 'emojin-shell-v3-' + encodeURIComponent(BASE.pathname) + '-';

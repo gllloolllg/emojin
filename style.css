@@ -14,8 +14,8 @@
  color:var(--text);font-synthesis:none;-webkit-font-smoothing:antialiased;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg)}
-body{overscroll-behavior:none; height: 100dvh;}
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg)}
+body{overscroll-behavior:none; height:100vh;height: 100dvh;}
 button,input{font:inherit}
 button{color:inherit;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none;border:0;user-select:none}
 button:disabled{cursor:default;opacity:.48}
@@ -26,7 +26,7 @@ button:focus,button:focus-visible{outline:none;text-decoration:none}
   position:fixed;
   inset:0;
   width:100%;
-  height: 100dvh;
+  height:100vh;height: 100dvh;
   overflow:hidden;
   isolation:isolate;
 }
@@ -81,7 +81,7 @@ button:focus,button:focus-visible{outline:none;text-decoration:none}
 .owner-line{font-size:11px;color:var(--muted);letter-spacing:.035em}
 .modal-host,.popover-host{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;isolation:isolate}
 .modal-backdrop{position:absolute;inset:0;background:var(--backdrop)}
-.modal-panel{position:relative;width:min(440px,100%);max-height:calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:28px 24px;color:var(--text);scrollbar-width:thin;scrollbar-color:var(--subtle) transparent}
+.modal-panel{position:relative;width:min(440px,100%);max-height:calc(100vh - 60px - var(--safe-top) - var(--safe-bottom));max-height:calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:28px 24px;color:var(--text);scrollbar-width:thin;scrollbar-color:var(--subtle) transparent}
 .announcements-panel{width:min(420px,100%);background:#16392d;border-color:#4a7059;border-radius:10px;color:#e1eee4}
 .announcements-panel .modal-close{left:auto;right:16px;color:#b7d9bd}
 .announcements-heading{margin:0 32px 20px;text-align:center;color:#c5e1c6;font-size:20px;letter-spacing:.08em}
@@ -125,7 +125,7 @@ button.slot:active{transform:scale(.89)}
 .popover-curse{font-size:12px;color:var(--accent);line-height:1.8;padding-top:13px;border-top:1px solid var(--line);margin-top:16px}
 .popover-special{position:absolute;top:16px;right:16px;color:var(--rose-light);font-size:12px}
 .modal-title{font-size:22px;letter-spacing:.05em;margin:10px 0 20px;text-align:center}
-.archive-panel{padding:22px 18px;max-height:min(710px,calc(100dvh - 70px))}
+.archive-panel{padding:22px 18px;max-height:min(710px,calc(100vh - 70px));max-height:min(710px,calc(100dvh - 70px))}
 .archive-panel .modal-title{margin-bottom:16px}
 .archive-tabs{display:flex;justify-content:center;gap:6px;margin-bottom:18px}
 .chip{font-size:11px;padding:10px 15px;border-radius:3px;background:var(--panel-light);color:var(--muted);border:1px solid transparent}
@@ -438,7 +438,7 @@ button.slot:active{transform:scale(.89)}
 .cutin-ring{position:absolute;width:150px;height:150px;border:2px solid var(--neon-sky);border-radius:50%;opacity:.8}
 
 /* A fixed window with independently scrolling sliding pages. */
-.archive-panel{height:min(600px,calc(100dvh - 72px - var(--safe-top) - var(--safe-bottom)));width:min(440px,100%);max-height:none;padding:63px 0 0;overflow:hidden;transition:background .35s}
+.archive-panel{height:min(600px,calc(100vh - 72px - var(--safe-top) - var(--safe-bottom)));height:min(600px,calc(100dvh - 72px - var(--safe-top) - var(--safe-bottom)));width:min(440px,100%);max-height:none;padding:63px 0 0;overflow:hidden;transition:background .35s}
 .archive-panel[data-active-tab="active"]{background:#304248}
 .archive-panel[data-active-tab="legend"]{background:#44364A}
 .archive-panel[data-active-tab="dead"]{background:#36303E}
@@ -697,7 +697,7 @@ html,body,#app,#app *{touch-action:manipulation;-webkit-user-select:none;user-se
 .moji-spin-launch:active{transform:scale(.9)}
 .moji-spin-launch:disabled{opacity:.35}
 .moji-spin-launch.has-round{box-shadow:0 0 14px #ffe69b99}
-.moji-spin-panel{--spin-gold:#f4d98e;--spin-pink:#fa73c7;--spin-mint:#b5f4df;position:relative;isolation:isolate;width:min(390px,calc(100vw - 22px));max-height:calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;padding:30px 22px 22px;border:2px solid #d6ac61;border-radius:24px;color:#fff1cf;background:radial-gradient(ellipse at 50% -15%,#913e85aa,transparent 55%),linear-gradient(145deg,#39233e,#1b1528 65%,#302039);box-shadow:0 0 0 5px #2b1d32,0 0 0 6px #eac97944,0 20px 80px #000b,0 0 55px #c54c9622;font-family:'Aldrich',sans-serif;text-align:center;scrollbar-width:none}
+.moji-spin-panel{--spin-gold:#f4d98e;--spin-pink:#fa73c7;--spin-mint:#b5f4df;position:relative;isolation:isolate;width:min(390px,calc(100vw - 22px));max-height:calc(100vh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;padding:30px 22px 22px;border:2px solid #d6ac61;border-radius:24px;color:#fff1cf;background:radial-gradient(ellipse at 50% -15%,#913e85aa,transparent 55%),linear-gradient(145deg,#39233e,#1b1528 65%,#302039);box-shadow:0 0 0 5px #2b1d32,0 0 0 6px #eac97944,0 20px 80px #000b,0 0 55px #c54c9622;font-family:'Aldrich',sans-serif;text-align:center;scrollbar-width:none}
 .moji-spin-panel::before{content:'';position:absolute;inset:7px;border:1px solid #f3d38555;border-radius:16px;pointer-events:none;z-index:-1}
 .moji-spin-panel .modal-close{top:10px;left:auto;right:10px;width:27px;height:27px;color:#ffe5a5;z-index:12}
 .moji-spin-panel .modal-close:disabled{opacity:.25;cursor:default}
@@ -811,7 +811,7 @@ body.moji-spin-open #modalHost>.modal-backdrop{
 .spin-tools{display:flex;justify-content:flex-end;padding:7px 0 8px}
 .spin-odds-button{padding:4px 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#ccb8cf;font-size:11px;line-height:1.4;letter-spacing:.05em}
 .spin-odds-button:disabled{opacity:.3}
-.spin-odds-dialog{box-sizing:border-box;width:min(330px,calc(100vw - 32px));height:min(600px,calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden;margin:auto;padding:24px 20px 12px;border:1px solid #bda179;border-radius:18px;background:#2e2235;color:#fff0cd;box-shadow:0 16px 60px #0009;font-family:'Aldrich',system-ui,sans-serif;text-align:center}
+.spin-odds-dialog{box-sizing:border-box;width:min(330px,calc(100vw - 32px));height:min(600px,calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));height:min(600px,calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-height:calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden;margin:auto;padding:24px 20px 12px;border:1px solid #bda179;border-radius:18px;background:#2e2235;color:#fff0cd;box-shadow:0 16px 60px #0009;font-family:'Aldrich',system-ui,sans-serif;text-align:center}
 .spin-odds-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:20px}
 .spin-odds-dialog::backdrop{background:#100b18bb;backdrop-filter:blur(3px)}
 .spin-odds-dialog h3{margin:0;font-size:19px;font-weight:500;letter-spacing:.12em}
@@ -856,7 +856,7 @@ body.moji-spin-open #modalHost>.modal-backdrop{
 body.daily-draw-open .city-header .mo-reading{visibility:hidden}
 .daily-title{position:relative;z-index:2;margin:0;font-family:'Monomaniac One',sans-serif;font-size:clamp(25px,7vw,36px);font-weight:400;letter-spacing:.05em;color:#fff0ad;text-shadow:0 0 9px #ffd561,0 0 26px #ff8cd080;animation:dailyTitleGlow 1.7s ease-in-out infinite alternate}
 .daily-instruction{position:relative;z-index:2;min-height:28px;margin:12px 0 0;font-size:17px;font-weight:700;line-height:1.5;text-shadow:0 2px 6px #000}
-.daily-stage{position:relative;display:grid;place-items:center;height:clamp(250px,44dvh,340px)}
+.daily-stage{position:relative;display:grid;place-items:center;height:clamp(250px,44vh,340px);height:clamp(250px,44dvh,340px)}
 .daily-gifts{position:relative;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;align-items:center}
 .daily-gifts.is-hidden{visibility:hidden;pointer-events:none}
 .daily-gifts.is-summary{pointer-events:none}
@@ -959,11 +959,11 @@ body.bingo-drawing .mo-reading{visibility:hidden}
 @media(max-height:650px){.bingo-panel .bingo-awards{display:none}.bingo-result{font-size:30px}.bingo-actions{gap:6px}.bingo-paid{margin-top:0}}
 
 /* Side games: adventure, slot, bingo. */
-.adventure-launch{position:absolute;top:89px;left:8px;width:56px;height:56px;border-radius:50%;border:2px solid #fff0b0;background:#694730;box-shadow:0 3px 10px #0005;font-size:35px;padding:0;pointer-events:auto}.adventure-launch:disabled{opacity:.35}.moji-spin-launch{top:153px}.bingo-launch{top:217px}.adventure-frame{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;background:#000;z-index:1000}body.adventure-open{overflow:hidden}
+.adventure-launch{position:absolute;top:89px;left:8px;width:56px;height:56px;border-radius:50%;border:2px solid #fff0b0;background:#694730;box-shadow:0 3px 10px #0005;font-size:35px;padding:0;pointer-events:auto}.adventure-launch:disabled{opacity:.35}.moji-spin-launch{top:153px}.bingo-launch{top:217px}.adventure-frame{position:fixed;inset:0;width:100%;height:100%;height:100vh;height:100dvh;border:0;background:#000;z-index:1000}body.adventure-open{overflow:hidden}
 
 /* The parent owns device safe areas; iframe viewport excludes the status/home bars. */
 body.adventure-open:after{content:'';position:fixed;inset:0;background:#000;z-index:999;pointer-events:none}
-.adventure-frame{inset:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px);width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:calc(100dvh - var(--safe-top) - var(--safe-bottom))}
+.adventure-frame{inset:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px);width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:calc(100vh - var(--safe-top) - var(--safe-bottom));height:calc(100dvh - var(--safe-top) - var(--safe-bottom))}
 
 /* Compact arcade navigation: one quiet frame system for all three games. */
 .side-game-menu{position:absolute;top:89px;left:8px;display:grid;gap:10px;width:56px;pointer-events:auto}

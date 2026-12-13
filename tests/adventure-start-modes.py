@@ -23,7 +23,8 @@ async def main():
     await frame.locator('[data-start-mode=mineSelect]').tap();assert await frame.locator('.roster-entry').count()==2
     assert await frame.locator('#confirm-start').is_disabled();assert await frame.locator('.roster-entry img').count()==0
     assert await frame.locator('.roster-entry').nth(1).locator('.slot').count()==6
-    assert 'HP 5' in await frame.locator('.roster-entry').nth(1).inner_text()
+    assert await frame.locator('.roster-entry').nth(1).locator('.roster-hp .heart').count()==5
+    assert 'HP' not in await frame.locator('.roster-entry').nth(1).inner_text()
     await frame.locator('.roster-entry').nth(1).tap();assert await frame.locator('#confirm-start').is_enabled()
     assert await page.evaluate('starts.length')==0
     # All controls remain within the viewport; six square abilities cannot stretch the card.

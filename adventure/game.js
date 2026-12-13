@@ -118,7 +118,7 @@ async function openStartModes(){
 function selectStartPlayer(id){
  const cfg=START_MODES[id],pool=startRoster?.[cfg.status==='legend'?'legend':'mine'];if(starting||!pool?.length)return;
  mode='start-select';++epoch;selectedPlayerId=null;
- startShell(`<h2>${cfg.label}</h2><p class="start-cost">${cfg.cost}モジ</p><div class="start-roster" role="group" aria-label="エモジンを えらぶ">${pool.map((f,i)=>`<button class="roster-entry" data-roster-index="${i}" aria-pressed="false"><span class="roster-profile"><span class="roster-emoji">${esc(f.emoji)}</span><span class="roster-name">${esc(f.name)}</span><span class="roster-hp">HP ${f.maxHp}</span></span>${slots(f)}</button>`).join('')}</div><button class="primary" id="confirm-start" data-mode="${id}" disabled>はじめる</button>`);
+ startShell(`<h2>${cfg.label}</h2><p class="start-cost">${cfg.cost}モジ</p><div class="start-roster" role="group" aria-label="エモジンを えらぶ">${pool.map((f,i)=>`<button class="roster-entry" data-roster-index="${i}" aria-pressed="false"><div class="roster-profile"><span class="roster-emoji">${esc(f.emoji)}</span><div class="roster-details"><span class="roster-name">${esc(f.name)}</span>${hearts(f,'roster-hp')}</div></div>${slots(f)}</button>`).join('')}</div><button class="primary" id="confirm-start" data-mode="${id}" disabled>はじめる</button>`);
  app.querySelector('#start-back').onclick=openStartModes;
  app.querySelectorAll('[data-roster-index]').forEach(b=>b.onclick=()=>{if(starting)return;selectedPlayerId=pool[Number(b.dataset.rosterIndex)].id;app.querySelectorAll('[data-roster-index]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refreshStartButton();});
  app.querySelector('#confirm-start').onclick=()=>start(id,selectedPlayerId);refreshStartButton();

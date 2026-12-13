@@ -1,6 +1,6 @@
 # エモジンの開発方針
 
-- ミニゲーム「エモジンのぼうけん」は [docs/ADVENTURE.md](docs/ADVENTURE.md)。はじめるで100モジ、wallet/receiptで二重課金防止、元個体を変更しない。ランキングのFirestoreルールを先に適用し、確認後にフロントを公開する。
+- ミニゲーム「エモジンのぼうけん」は [docs/ADVENTURE.md](docs/ADVENTURE.md)。開始4モード（100/500/800/1200モジ）は [docs/ADVENTURE_START_MODES.md](docs/ADVENTURE_START_MODES.md)。閲覧無料・開始確定時だけwallet/receiptで精算し、元個体を変更しない。ランキングのFirestoreルールを先に適用し、確認後にフロントを公開する。
 - 周回は [docs/ADVENTURE_LOOPS.md](docs/ADVENTURE_LOOPS.md)。ラスボス撃破後に宝箱で通常枠1つを強制置換し、状態・課金IDを維持して11階以降へ続く。周回倍率を得点カウンターへ積算し、保存世代3・既存ルールを維持。ランキングのfloor欠落は表示時のみ10で補完する。
 - 宝箱ミミックは [docs/ADVENTURE.md](docs/ADVENTURE.md) のミミック節。通常宝箱の開封時4%、常にLv3（HP・6枠・経験値・得点・周回補正）。豪華な宝箱は対象外。正体判明後の宝箱報酬・追加ランダム遭遇は付けない。
 - ネガイノイズミは同書の泉節。配置0.23%、水色の⛲️、入場時に必ず消去（0個でも一度きり）。投入数を消費して50%で2倍返却、3秒の水色モヤ。返却爆弾は既存の獲得得点、追加遭遇なし。

@@ -116,20 +116,29 @@ service cloud.firestore {
         && adventureCounter(e,'floor') && adventureCounter(e,'bossHeart') && adventureCounter(e,'randomEncounter')
         && adventureCounter(e,'mapEncounter') && adventureCounter(e,'level');
     }
+    // Missing mode denotes a legacy 100-moji active-emojin receipt.
+    function adventureCost(d) {
+      let mode = d.get('mode','mineRandom');
+      return mode == 'mineRandom' ? 100 : mode == 'mineSelect' ? 500
+        : mode == 'legendRandom' ? 800 : mode == 'legendSelect' ? 1200 : 0;
+    }
+    function adventureHeroStatus(d) {
+      return d.get('mode','mineRandom') in ['legendRandom','legendSelect'] ? 'legend' : 'active';
+    }
     function adventurePaid(d,uid) {
       let old = get(/databases/$(database)/documents/wallets/$(uid)).data;
       let next = getAfter(/databases/$(database)/documents/wallets/$(uid)).data;
       let minutes = d.at > old.wallet.updatedAt ? int((d.at - old.wallet.updatedAt) / 60000) : 0;
       let recovered = old.wallet.balance + minutes;
       let accrued = old.wallet.balance >= 3000 ? old.wallet.balance : (recovered > 3000 ? 3000 : recovered);
-      return d.at is int && d.at <= request.time.toMillis()+60000 && accrued >= 100
-        && next.wallet.balance == accrued - 100 && next.revision == old.revision+1;
+      return d.at is int && d.at <= request.time.toMillis()+60000 && adventureCost(d) > 0 && d.cost == adventureCost(d) && accrued >= d.cost
+        && next.wallet.balance == accrued - d.cost && next.revision == old.revision+1;
     }
     function validAdventureOperation(d,uid,id) {
-      return (d.kind == 'adventureStart' && d.runId == id && d.uid == uid && d.version == 3 && d.cost == 100
+      return (d.kind == 'adventureStart' && d.runId == id && d.uid == uid && d.version == 3 && adventureCost(d) > 0 && d.cost == adventureCost(d)
         && d.player.id is string
         && get(/databases/$(database)/documents/emojins/$(d.player.id)).data.ownerUid == uid
-        && get(/databases/$(database)/documents/emojins/$(d.player.id)).data.status == 'active'
+        && get(/databases/$(database)/documents/emojins/$(d.player.id)).data.status == adventureHeroStatus(d)
         && get(/databases/$(database)/documents/emojins/$(d.player.id)).data.isNpc == false
         && d.player.maxHp == get(/databases/$(database)/documents/emojins/$(d.player.id)).data.maxHp
         && d.player.slots == get(/databases/$(database)/documents/emojins/$(d.player.id)).data.slots
@@ -150,7 +159,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['uid','name','version','score','runId','finishedAt'])
         && d.uid == uid && d.version == 3 && d.score is int && d.score >= 0
         && d.name == get(/databases/$(database)/documents/owners/$(uid)).data.name
-        && paid.kind == 'adventureStart' && paid.uid == uid && paid.cost == 100
+        && paid.kind == 'adventureStart' && paid.uid == uid && adventureCost(paid) > 0 && paid.cost == adventureCost(paid)
         && result.kind == 'adventureResult' && result.uid == uid && result.version == 3
         && result.runId == d.runId && result.score == d.score
         && result.score == adventureScore(result.events);
@@ -166,7 +175,7 @@ service cloud.firestore {
         && d.entries == wallet.adventureScoresV3
         && d.score == d.entries[0].score && d.runId == d.entries[0].runId
         && d.finishedAt == d.entries[0].finishedAt
-        && paid.kind == 'adventureStart' && paid.uid == uid && paid.cost == 100
+        && paid.kind == 'adventureStart' && paid.uid == uid && adventureCost(paid) > 0 && paid.cost == adventureCost(paid)
         && result.kind == 'adventureResult' && result.uid == uid && result.version == 3
         && result.runId == d.latestRunId && validAdventureEvents(result.events)
         && result.score == adventureScore(result.events);

@@ -371,3 +371,63 @@ test('adventure draw includes legends beyond 200 and excludes dead, NPC and fore
  const db=env.authenticatedContext('u1').firestore(),c=adventureClient(db);vm.runInContext('Math.random=()=>0.999999',ctx);
  try{const draw=await c.service.prepareStart();assert.equal(draw.playerId,'a');assert.equal(draw.legendId,'legend-229');const next=await c.service.prepareLegend();assert.equal(next.name,'legend-229');assert.equal(next.maxHp,40);}finally{vm.runInContext('Math.random=()=>0.5',ctx);}
 });
+
+test('four adventure modes charge exact prices once and snapshot the owned original full HP; every mode can save scores',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  const db=context.firestore();await setDoc(doc(db,'emojins/my-legend'),{...resident('my-legend','u1'),status:'legend',maxHp:7,currentHp:0});
+  const w=doc(db,'wallets/u1');await setDoc(w,{...(await getDoc(w)).data(),wallet:{balance:10000,updatedAt:Date.now()}});
+ });
+ const db=env.authenticatedContext('u1').firestore(),c=adventureClient(db);
+ for(const [mode,cost] of [['mineRandom',100],['mineSelect',500],['legendRandom',800],['legendSelect',1200]]){
+  const playerId=mode.startsWith('legend')?'my-legend':'a',id='adventure-'+mode;
+  const prepared=await c.service.prepareStart({mode,playerId});assert.equal(prepared.playerId,playerId);
+  const before=(await getDoc(doc(db,'wallets/u1'))).data().wallet.balance;
+  // Competing retries cannot change a previously committed selection or price.
+  const [a,b]=await Promise.all([c.write('adventureStart',id,prepared),c.write('adventureStart',id,prepared)]);
+  assert.deepEqual(plain(a.record),plain(b.record));assert.equal(a.record.cost,cost);assert.equal(a.record.mode,mode);
+  assert.equal((await getDoc(doc(db,'wallets/u1'))).data().wallet.balance,before-cost);
+  const hp=mode.startsWith('legend')?7:8;assert.equal(a.record.player.maxHp,hp);assert.equal(a.record.player.baseMaxHp,hp);assert.equal(a.record.player.currentHp,hp);
+  const retry=await c.write('adventureStart',id,{mode:'legendSelect',playerId:'missing'});assert.deepEqual(plain(retry.record),plain(a.record));
+  const result={id,version:3,score:100,floor:1,level:1,clear:false,events:{heart:1}};await c.write('adventureResult',id+'-result',{result});
+ }
+ assert.equal((await c.service.rankings()).length,4);
+ assert.equal((await getDoc(doc(db,'emojins/my-legend'))).data().currentHp,0);
+});
+test('adventure rosters are read only and private to own eligible targets; legends work without any living my emojin',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  const db=context.firestore();await setDoc(doc(db,'emojins/a'),{...resident('a','u1'),status:'dead'});
+  await setDoc(doc(db,'emojins/mine'),{...resident('mine','u1'),status:'legend',maxHp:6});
+  await setDoc(doc(db,'emojins/foreign'),{...resident('foreign','u2'),status:'legend'});
+  await setDoc(doc(db,'emojins/npc'),{...resident('npc','u1'),isNpc:true});
+  await setDoc(doc(db,'emojins/npcLegend'),{...resident('npcLegend','u1'),status:'legend',isNpc:true});
+ });
+ const db=env.authenticatedContext('u1').firestore(),c=adventureClient(db),wallet=(await getDoc(doc(db,'wallets/u1'))).data();
+ const roster=plain(await c.service.roster());assert.deepEqual(roster.mine,[]);assert.deepEqual(roster.legend.map(e=>e.id),['mine']);assert.equal(roster.legend[0].maxHp,6);
+ assert.deepEqual((await getDoc(doc(db,'wallets/u1'))).data(),wallet);
+ const draw=await c.service.prepareStart({mode:'legendRandom'});assert.equal(draw.playerId,'mine');
+ await c.write('adventureStart','adventure-onlyLegend',draw);
+ for(const options of [{mode:'mineRandom'},{mode:'legendSelect',playerId:'foreign'},{mode:'legendSelect',playerId:'npcLegend'},{mode:'legendSelect',playerId:'history'},{mode:'legendSelect'},{mode:'invalid'}])await assert.rejects(c.service.prepareStart(options));
+});
+test('adventure latest status and funds checks reject stale paid choices without a receipt',async()=>{
+ const db=env.authenticatedContext('u1').firestore(),c=adventureClient(db);
+ await env.withSecurityRulesDisabled(async context=>{const d=context.firestore();await setDoc(doc(d,'emojins/l'),{...resident('l','u1'),status:'legend'});const w=doc(d,'wallets/u1');await setDoc(w,{...(await getDoc(w)).data(),wallet:{balance:1199,updatedAt:Date.now()}});});
+ for(const [id,data] of [
+  ['poor',{mode:'legendSelect',playerId:'l'}],['wrong-active',{mode:'mineRandom',playerId:'l'}],
+  ['wrong-legend',{mode:'legendRandom',playerId:'a'}],['foreign',{mode:'mineSelect',playerId:'b'}],['invalid',{mode:'invalid',playerId:'a'}]
+ ]){await assert.rejects(c.write('adventureStart','adventure-'+id,data));assert.equal((await getDoc(doc(db,'wallets/u1/operations/adventure-'+id))).exists(),false);}
+ assert.equal((await getDoc(doc(db,'wallets/u1'))).data().wallet.balance,1199);
+});
+test('Firestore itself rejects mode/price/status/owner/NPC forgeries and accepts a legacy paid receipt result',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{const db=context.firestore();await setDoc(doc(db,'emojins/l'),{...resident('l','u1'),status:'legend'});await setDoc(doc(db,'emojins/n'),{...resident('n','u1'),isNpc:true});const w=doc(db,'wallets/u1');await setDoc(w,{...(await getDoc(w)).data(),wallet:{balance:5000,updatedAt:Date.now()}});});
+ const db=env.authenticatedContext('u1').firestore();let i=0;
+ for(const [mode,cost,hero] of [['legendSelect',100,'l'],['mineSelect',100,'a'],['unknown',100,'a'],['legendRandom',800,'a'],['mineRandom',100,'l'],['mineRandom',100,'b'],['mineRandom',100,'n']]){
+  const w=doc(db,'wallets/u1'),old=(await getDoc(w)).data(),id='adventure-forged'+i++,p=(await getDoc(doc(db,'emojins/'+hero))).data(),batch=writeBatch(db);
+  batch.set(w,{...old,wallet:{balance:old.wallet.balance-cost,updatedAt:Date.now()},revision:old.revision+1});
+  batch.set(doc(db,'wallets/u1/operations/'+id),{kind:'adventureStart',runId:id,uid:'u1',version:3,mode,cost,player:plain(ctx.AdventureStore.snapshot(p)),legend:null,at:Date.now()});
+  await assertFails(batch.commit());
+ }
+ const id='adventure-oldClient',w=doc(db,'wallets/u1'),old=(await getDoc(w)).data(),p=(await getDoc(doc(db,'emojins/a'))).data(),batch=writeBatch(db);
+ batch.set(w,{...old,wallet:{balance:4900,updatedAt:Date.now()},revision:old.revision+1});
+ batch.set(doc(db,'wallets/u1/operations/'+id),{kind:'adventureStart',runId:id,uid:'u1',version:3,cost:100,player:plain(ctx.AdventureStore.snapshot(p)),legend:null,at:Date.now()});await assertSucceeds(batch.commit());
+ await adventureClient(db).write('adventureResult',id+'-result',{result:{id,version:3,score:100,floor:1,level:1,clear:false,events:{heart:1}}});
+});

@@ -2,7 +2,8 @@
 const E=globalThis.EmojinEngine, B=E.Boss;
 const HOST=window.parent!==window?window.parent.EmojinAdventureHost:null;
 if(HOST)document.documentElement.dataset.embedded='true';
-let starting=false,startId=null;
+let starting=false,startIntent=null,startRoster=null,selectedPlayerId=null;
+const START_MODES=window.parent.AdventureStore.START_MODES;
 const CONFIG={missing:0.05,blocked:0.30,encounter:0.05,mapEnemy:0.15,heart:0.06,bomb:0.08,chest:0.02,mimic:0.04,fountain:23/10000,fountainWin:0.5,fountainMistMs:3000,turnMs:650,diceHoldMs:630,betweenTurnsMs:520,encounterFlashMs:800,floorFadeMs:480,floorSlideMs:640,bossBlackoutMs:500,bossDarkHoldMs:1000,bossPortraitMs:1600,bossMessageMs:2400,bossSlotMs:300,bossHoldMs:0,bossFrameMs:200,startDarkMs:1000,startDropMs:700,startHoldMs:1000,startExitMs:450};
 const MIMIC_NAMES=['ハコジロウ','ミタコトアルヤツ','ザンネンバコ','ナカミハオレ','ホボタカラバコ','タカラジャナイ'];
 const TYPES=[
@@ -55,7 +56,7 @@ function animateNode(node,frames,duration=300,options={}){if(!node)return Promis
 function center(rect){return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};}
 async function flyIcon(icon,fromRect,toRect,duration=480,bend=35){if(!fromRect||!toRect)return;const from=center(fromRect),to=center(toRect),node=document.createElement('span');node.className='flying-pickup';node.textContent=icon;node.style.left=from.x+'px';node.style.top=from.y+'px';document.body.append(node);await animateNode(node,[{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:`translate(calc(-50% + ${(to.x-from.x)*.5}px),calc(-50% + ${(to.y-from.y)*.5-bend}px)) scale(1.3)`,opacity:1,offset:.5},{transform:`translate(calc(-50% + ${to.x-from.x}px),calc(-50% + ${to.y-from.y}px)) scale(.65)`,opacity:1}],duration,{easing:'linear'});node.remove();}
 async function slideHero(hero,target){const from=center(hero.getBoundingClientRect()),to=center(target.getBoundingClientRect()),node=document.createElement('span');node.className='moving-hero';node.textContent=run.player.emoji;Object.assign(node.style,{left:from.x+'px',top:from.y+'px',fontSize:getComputedStyle(hero).fontSize});hero.style.visibility='hidden';document.body.append(node);await animateNode(node,[{transform:'translate(-50%,-50%)'},{transform:`translate(calc(-50% + ${to.x-from.x}px),calc(-50% + ${to.y-from.y}px))`}],190,{easing:'linear'});node.remove();}
-function title(){epoch++;run=null;mode='title';sceneTheme();app.innerHTML=`<section class="screen title-screen"><h1>エモジン<small>の</small>ぼうけん</h1><div class="sword">🗡️</div><nav class="menu"><button id="start" disabled>はじめる</button><button id="help">あそびかた</button><button id="ranking">ランキング</button><button id="exit">おわる</button></nav><div class="play-price">1PLAY 100モジ</div><p id="start-error" role="status"></p></section>`;document.querySelector('#start').onclick=start;document.querySelector('#help').onclick=help;document.querySelector('#ranking').onclick=()=>ranking();document.querySelector('#exit').onclick=()=>HOST?.exit();refreshStartButton();}
+function title(){epoch++;run=null;mode='title';sceneTheme();app.innerHTML=`<section class="screen title-screen"><h1>エモジン<small>の</small>ぼうけん</h1><div class="sword">🗡️</div><nav class="menu"><button id="start" disabled>はじめる</button><button id="help">あそびかた</button><button id="ranking">ランキング</button><button id="exit">おわる</button></nav><p id="start-error" role="status"></p></section>`;document.querySelector('#start').onclick=openStartModes;document.querySelector('#help').onclick=help;document.querySelector('#ranking').onclick=()=>ranking();document.querySelector('#exit').onclick=()=>HOST?.exit();refreshStartButton();}
 
 function help(page=0){
  if(typeof page!=='number')page=0;
@@ -85,17 +86,61 @@ function adjacent(i){const a=[];if(i%5)a.push(i-1);if(i%5<4)a.push(i+1);if(i>=5)
 const key=(a,b)=>a<b?`${a}-${b}`:`${b}-${a}`;
 function reachable(cells,edges,start){const found=new Set([start]),queue=[start];for(let i=0;i<queue.length;i++)for(const n of adjacent(queue[i]))if(cells[n]&&edges.has(key(n,queue[i]))&&!found.has(n)){found.add(n);queue.push(n);}return found;}
 function generateFloor(floor,start){const cells=Array.from({length:25},(_,i)=>i===start||Math.random()>=CONFIG.missing),edges=new Set();for(let i=0;i<25;i++)if(cells[i])for(const n of adjacent(i))if(n>i&&cells[n]&&Math.random()>=CONFIG.blocked)edges.add(key(i,n));let found=reachable(cells,edges,start);if(found.size<2){const n=pick(adjacent(start));cells[n]=true;edges.add(key(start,n));found=reachable(cells,edges,start);}let goals=[...found].filter(x=>x!==start&&!adjacent(start).includes(x));if(!goals.length){const first=pick(adjacent(start)),second=pick(adjacent(first).filter(x=>x!==start&&!adjacent(start).includes(x)));cells[first]=cells[second]=true;edges.add(key(start,first));edges.add(key(first,second));found=reachable(cells,edges,start);goals=[...found].filter(x=>x!==start&&!adjacent(start).includes(x));}const goal=pick(goals);const items={};for(let i=0;i<25;i++)if(cells[i]&&i!==start&&i!==goal){const kind=floorItemKind(Math.random());if(kind)items[i]=kind==='enemy'?{kind,enemy:enemy(mobLevel(floor)-1,floor)}:kind==='bomb'?{kind,amount:1}:{kind};}return {floor,cells,edges,goal,items,boss:localFloor(floor)===5?enemy(3,floor):isFinalFloor(floor)?{...B.prepare(run.legend?copy(run.legend):{...enemy(3,floor),maxHp:40,baseMaxHp:40,currentHp:40}),bossN:lap(floor)}:null};}
-function refreshStartButton(){if(mode!=='title'||starting)return;const status=HOST?.status();const b=app.querySelector('#start');if(b)b.disabled=!status||status.balance<100||!status.hasPlayer;}
-setInterval(refreshStartButton,1000);
-function createRun(record){epoch++;const player=copy(record.player);run={id:record.runId,score:0,scoreEvents:{},result:null,player,bombs:0,level:1,xp:0,floor:1,pos:int(0,24),steps:0,busy:false,visited:[],message:'',started:Date.now(),battles:0,legend:record.legend};run.map=generateFloor(1,run.pos);run.visited=[`1:${run.pos}`];}
-async function start(){
- if(starting||!HOST||mode!=='title')return;starting=true;app.querySelector('#start').disabled=true;app.querySelector('#exit').disabled=true;app.querySelector('#help').disabled=true;app.querySelector('#ranking').disabled=true;
- const key='emojin.adventure.start.'+HOST.status().uid;
- try{if(!startId){try{startId=sessionStorage.getItem(key);}catch{}startId||='adventure-'+crypto.randomUUID();try{sessionStorage.setItem(key,startId);}catch{}}
- const record=await HOST.start(startId);createRun(record);startId=null;try{sessionStorage.removeItem(key);}catch{}await startIntroduction(epoch);
- }catch(error){const message=app.querySelector('#start-error');if(message)message.textContent=error.message||'つうしんを かくにんしてください。';}
- finally{starting=false;app.querySelectorAll('.menu button').forEach(b=>b.disabled=false);refreshStartButton();}
+function intentKey(){return 'emojin.adventure.start.'+HOST.status().uid;}
+function readStartIntent(){
+ try{const saved=sessionStorage.getItem(intentKey());if(!saved)return null;const intent=saved.startsWith('adventure-')?{id:saved,mode:'mineRandom'}:JSON.parse(saved);if(/^adventure-[a-zA-Z0-9-]{1,80}$/.test(intent.id)&&Object.hasOwn(START_MODES,intent.mode))return intent;}catch{}return null;
 }
+function storeStartIntent(intent){startIntent=intent;try{if(intent)sessionStorage.setItem(intentKey(),JSON.stringify(intent));else sessionStorage.removeItem(intentKey());}catch{}}
+function refreshStartButton(){
+ if(starting)return;
+ const status=HOST?.status();
+ if(mode==='title'){const b=app.querySelector('#start');if(b)b.disabled=!status?.uid;return;}
+ if(mode!=='start-menu'&&mode!=='start-select')return;
+ app.querySelectorAll('[data-start-mode]').forEach(b=>{const cfg=START_MODES[b.dataset.startMode];const pool=startRoster?.[cfg.status==='legend'?'legend':'mine'];b.disabled=!pool?.length||!status||status.balance<cfg.cost;});
+ const b=app.querySelector('#confirm-start');if(b){const cfg=START_MODES[b.dataset.mode];b.disabled=!selectedPlayerId||!status||status.balance<cfg.cost;}
+}
+setInterval(refreshStartButton,1000);
+function startShell(content){app.innerHTML=`<section class="screen start-screen">${content}<p id="start-error" role="status"></p><button class="text-btn" id="start-back">もどる</button></section>`;app.querySelector('#start-back').onclick=title;}
+function retryStartScreen(message=''){
+ mode='start-retry';++epoch;sceneTheme();const cfg=START_MODES[startIntent.mode];
+ startShell(`<h2>${cfg.label}</h2><p class="start-cost">${cfg.cost}モジ</p><button class="primary" id="retry-start">さいしこう</button>`);
+ app.querySelector('#start-error').textContent=message;app.querySelector('#retry-start').onclick=()=>start(startIntent.mode,startIntent.playerId);
+}
+async function openStartModes(){
+ if(starting||!HOST)return;
+ startIntent=readStartIntent()||startIntent;if(startIntent){retryStartScreen();return;}
+ mode='start-menu';sceneTheme();const token=++epoch;startRoster=null;selectedPlayerId=null;
+ startShell(`<h2>はじめかたを えらぶ</h2><div class="start-modes">${Object.entries(START_MODES).map(([id,cfg])=>`<button class="start-mode" data-start-mode="${id}" disabled><span>${cfg.label}</span><span>${cfg.cost}モジ</span></button>`).join('')}</div><p id="roster-status" role="status">よみこみちゅう</p>`);
+ app.querySelectorAll('[data-start-mode]').forEach(b=>b.onclick=()=>{const id=b.dataset.startMode;if(START_MODES[id].select)selectStartPlayer(id);else start(id);});
+ try{const roster=await HOST.roster();if(epoch!==token||mode!=='start-menu')return;startRoster=roster;app.querySelector('#roster-status').textContent='';refreshStartButton();}
+ catch{if(epoch!==token||mode!=='start-menu')return;app.querySelector('#roster-status').innerHTML='<button class="text-btn" id="roster-retry">もういちど よみこむ</button>';app.querySelector('#roster-retry').onclick=openStartModes;}
+}
+function selectStartPlayer(id){
+ const cfg=START_MODES[id],pool=startRoster?.[cfg.status==='legend'?'legend':'mine'];if(starting||!pool?.length)return;
+ mode='start-select';++epoch;selectedPlayerId=null;
+ startShell(`<h2>${cfg.label}</h2><p class="start-cost">${cfg.cost}モジ</p><div class="start-roster" role="group" aria-label="エモジンを えらぶ">${pool.map((f,i)=>`<button class="roster-entry" data-roster-index="${i}" aria-pressed="false"><span class="roster-profile"><span class="roster-emoji">${esc(f.emoji)}</span><span class="roster-name">${esc(f.name)}</span><span class="roster-hp">HP ${f.maxHp}</span></span>${slots(f)}</button>`).join('')}</div><button class="primary" id="confirm-start" data-mode="${id}" disabled>はじめる</button>`);
+ app.querySelector('#start-back').onclick=openStartModes;
+ app.querySelectorAll('[data-roster-index]').forEach(b=>b.onclick=()=>{if(starting)return;selectedPlayerId=pool[Number(b.dataset.rosterIndex)].id;app.querySelectorAll('[data-roster-index]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refreshStartButton();});
+ app.querySelector('#confirm-start').onclick=()=>start(id,selectedPlayerId);refreshStartButton();
+}
+function createRun(record){epoch++;const player=copy(record.player);run={id:record.runId,score:0,scoreEvents:{},result:null,player,bombs:0,level:1,xp:0,floor:1,pos:int(0,24),steps:0,busy:false,visited:[],message:'',started:Date.now(),battles:0,legend:record.legend};run.map=generateFloor(1,run.pos);run.visited=[`1:${run.pos}`];}
+async function start(id='mineRandom',playerId){
+ if(starting||!HOST||!['start-menu','start-select','start-retry'].includes(mode))return;
+ if(!startIntent){if(!Object.hasOwn(START_MODES,id))return;storeStartIntent({id:'adventure-'+crypto.randomUUID(),mode:id,...(playerId?{playerId}:{})});}
+ starting=true;app.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+  let record;
+  try{record=await HOST.start(startIntent.id,{mode:startIntent.mode,playerId:startIntent.playerId});}
+  catch(error){
+   starting=false;
+   if(error.retryStart!==false){retryStartScreen(error.message||'つうしんを かくにんしてください。');}
+   else{storeStartIntent(null);await openStartModes();const message=app.querySelector('#start-error');if(message)message.textContent=error.message||'もういちど えらんでください。';}
+   return;
+  }
+  createRun(record);storeStartIntent(null);await startIntroduction(epoch);
+ }finally{starting=false;refreshStartButton();}
+}
+
 async function startIntroduction(token){mode='game-intro';run.busy=true;sceneTheme();app.innerHTML='<section class="screen game-intro" data-phase="dark"></section>';await wait(CONFIG.startDarkMs);if(epoch!==token)return;const screen=app.querySelector('.game-intro'),hero=document.createElement('span');hero.className='start-hero';hero.textContent=run.player.emoji;screen.append(hero);screen.dataset.phase='drop';await animateNode(hero,[{transform:'translate(-50%,-50%) translateY(-80vh)'},{transform:'translate(-50%,-50%) translateY(0)'}],CONFIG.startDropMs,{fill:'forwards',easing:'ease-in'});if(epoch!==token)return;screen.dataset.phase='hold';await wait(CONFIG.startHoldMs);if(epoch!==token)return;screen.dataset.phase='exit';await animateNode(hero,[{transform:'translate(-50%,-50%) translateX(0)'},{transform:'translate(-50%,-50%) translateX(-90vw)'}],CONFIG.startExitMs,{fill:'forwards',easing:'linear'});if(epoch!==token)return;drawMap();run.busy=false;}
 function xpNeeded(level=run.level){return level+1;}
 function gainExperience(amount=1){let levels=0;run.xp+=amount;while(run.xp>=xpNeeded()){run.xp-=xpNeeded();run.level++;run.player.maxHp++;run.player.currentHp=Math.min(run.player.maxHp,run.player.currentHp+1);levels++;addScore('level',run.level);}return levels;}

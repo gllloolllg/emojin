@@ -2,6 +2,13 @@
 (function(root){
 'use strict';
 const COST=100,VERSION=3,WEIGHTS={mobHp:400,bomb:100,heart:100,chest:300,fullheal:300,midboss:1000,floor:500,bossHeart:100,randomEncounter:300,mapEncounter:500,level:1000};
+const START_MODES=Object.freeze({
+ mineRandom:Object.freeze({cost:100,status:'active',select:false,label:'マイエモジン'}),
+ mineSelect:Object.freeze({cost:500,status:'active',select:true,label:'マイエモジンをえらぶ'}),
+ legendRandom:Object.freeze({cost:800,status:'legend',select:false,label:'レジェンド'}),
+ legendSelect:Object.freeze({cost:1200,status:'legend',select:true,label:'レジェンドをえらぶ'})
+});
+function startMode(mode='mineRandom'){if(!Object.hasOwn(START_MODES,mode))throw Error('はじめかたを えらんでください。');return START_MODES[mode];}
 function validateResult(r){
  if(!r||r.version!==VERSION||typeof r.id!=='string'||!/^adventure-[a-zA-Z0-9-]{1,80}$/.test(r.id)||!Number.isSafeInteger(r.score)||r.score<0||!Number.isSafeInteger(r.floor)||r.floor<1||!Number.isInteger(r.level)||r.level<1||typeof r.clear!=='boolean'||(r.clear&&r.floor%10!==0))throw Error('スコアの内容を確認してください。');
  if(!r.events||Object.keys(r.events).some(k=>!Object.hasOwn(WEIGHTS,k)))throw Error('スコアの集計が不正です。');
@@ -10,14 +17,15 @@ function validateResult(r){
 function snapshot(e,hp=e.maxHp){return {id:e.id,name:e.name,emoji:e.emoji,maxHp:hp,baseMaxHp:hp,currentHp:hp,slots:e.slots.slice(),poisoned:false,cursedSlots:[],status:'active'};}
 function createStore({E,F,db,ref,receiptRef,nextAccount,requireMatchRules,getUid}){
  const board=uid=>ref('adventureScoresV3',uid);
- async function prepareStart(){
-  const uid=getUid();const [active,legends]=await Promise.all([
-   F.getDocsFromServer(F.query(F.collection(db,'emojins'),F.where('ownerUid','==',uid),F.where('status','==','active'))),
-   F.getDocsFromServer(F.query(F.collection(db,'emojins'),F.where('status','==','legend')))
-  ]);
-  const own=active.docs.map(d=>d.data()).filter(e=>!e.isNpc);if(!own.length)throw Error('いきている マイエモジンが いません。');
-  const all=legends.docs.map(d=>d.data());const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
-  return {playerId:pick(own).id,legendId:all.length?pick(all).id:null};
+ async function owned(status){const uid=getUid(),snap=await F.getDocsFromServer(F.query(F.collection(db,'emojins'),F.where('ownerUid','==',uid),F.where('status','==',status)));return snap.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e.ownerUid===uid&&e.status===status&&!e.isNpc);}
+ async function roster(){const [mine,legend]=await Promise.all([owned('active'),owned('legend')]);return {mine:mine.map(e=>snapshot(e)),legend:legend.map(e=>snapshot(e))};}
+ async function prepareStart({mode='mineRandom',playerId}={}){
+  const config=startMode(mode);
+  const [own,legends]=await Promise.all([owned(config.status),F.getDocsFromServer(F.query(F.collection(db,'emojins'),F.where('status','==','legend')))]);
+  if(!own.length)throw Error(config.status==='legend'?'じぶんの レジェンドが いません。':'いきている マイエモジンが いません。');
+  const pick=arr=>arr[Math.floor(Math.random()*arr.length)],player=config.select?own.find(e=>e.id===playerId):pick(own);
+  if(!player)throw Error('エモジンを もういちど えらんでください。');
+  const all=legends.docs.map(d=>({...d.data(),id:d.id}));return {mode,playerId:player.id,legendId:all.length?pick(all).id:null};
  }
  async function prepareLegend(){const snap=await F.getDocsFromServer(F.query(F.collection(db,'emojins'),F.where('status','==','legend')));const all=snap.docs.map(d=>d.data());return all.length?snapshot(all[Math.floor(Math.random()*all.length)],40):null;}
  async function write(tx,accountRef,account,op){
@@ -25,13 +33,14 @@ function createStore({E,F,db,ref,receiptRef,nextAccount,requireMatchRules,getUid
   await requireMatchRules(tx);
   if(op.action==='adventureStart'){
    if(!/^adventure-[a-zA-Z0-9-]{1,80}$/.test(op.id))throw Error('プレイIDが不正です。');
+   const mode=op.data.mode??'mineRandom',config=startMode(mode);
    const resident=await tx.get(ref('emojins',op.data.playerId)),owner=await tx.get(ref('owners',uid));
    const legend=op.data.legendId?await tx.get(ref('emojins',op.data.legendId)):null;
    const p=resident.exists()?resident.data():null;
-   if(!p||p.ownerUid!==uid||p.isNpc||p.status!=='active')throw Error('いきている マイエモジンが いません。');
+   if(!p||p.ownerUid!==uid||p.isNpc||p.status!==config.status)throw Error('エモジンを もういちど えらんでください。');
    if(legend&&(!legend.exists()||legend.data().status!=='legend'))throw Error('レジェンドを もういちど えらんでください。');
-   const now=Date.now(),wallet=E.accrueMoji(account.wallet,now);if(wallet.balance<COST)throw Error('100モジ ひつようです。');wallet.balance-=COST;
-   const record={kind:'adventureStart',runId:op.id,uid,name:owner.data().name,version:VERSION,cost:COST,player:snapshot(p),legend:legend?snapshot(legend.data(),40):null,at:now};
+   const now=Date.now(),wallet=E.accrueMoji(account.wallet,now);if(wallet.balance<config.cost)throw Error(config.cost+'モジ ひつようです。');wallet.balance-=config.cost;
+   const record={kind:'adventureStart',runId:op.id,uid,name:owner.data().name,version:VERSION,mode,cost:config.cost,player:snapshot(p),legend:legend?snapshot(legend.data(),40):null,at:now};
    const next=nextAccount(account,{wallet},op.id);tx.set(accountRef,next);tx.set(receipt,record);return {ok:true,record,account:next};
   }
   if(op.action!=='adventureResult')throw Error('不明な操作です。');
@@ -49,7 +58,7 @@ function createStore({E,F,db,ref,receiptRef,nextAccount,requireMatchRules,getUid
   return {ok:true,record,account:next};
  }
  async function rankings(){const snap=await F.getDocsFromServer(F.query(F.collection(db,'adventureScoresV3'),F.orderBy('score','desc'),F.limit(10)));const records=snap.docs.flatMap(d=>{const player=d.data();return (Array.isArray(player.entries)?player.entries:[player]).map(r=>({...r,uid:player.uid,name:player.name}));});return records.sort((a,b)=>b.score-a.score||(a.uid<b.uid?-1:a.uid>b.uid?1:0)||a.finishedAt-b.finishedAt||a.runId.localeCompare(b.runId)).slice(0,10);}
- return {prepareStart,prepareLegend,write,rankings};
+ return {roster,prepareStart,prepareLegend,write,rankings};
 }
-root.AdventureStore={COST,VERSION,WEIGHTS,validateResult,snapshot,createStore};
+root.AdventureStore={COST,START_MODES,startMode,VERSION,WEIGHTS,validateResult,snapshot,createStore};
 })(globalThis);

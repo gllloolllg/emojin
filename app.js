@@ -996,12 +996,29 @@ async function createCloud() {
     local.player=owner;persist();await ensureWallet();return {uid,name:owner.name};
   }
   return {
-    async startAdventure(id){
-      const existing=local.pending.find(op=>op.id===id&&op.action==='adventureStart');
-      const data=existing?.data||{uid,...await adventureStore().prepareStart()};
-      const sent=await enqueue('adventureStart',data,id);
-      return (sent.results?.[id]||await retry(()=>writeOperation({action:'adventureStart',data,id}))).record;
+    async startAdventure(id,options={}){
+      try{
+        const existing=local.pending.find(op=>op.id===id&&op.action==='adventureStart');
+        // A receipt can already exist after a lost acknowledgement or iframe reload.
+        const prior=existing?null:await retry(()=>F.getDocFromServer(receiptRef(id)));
+        const data=existing?.data||(prior?.exists()?{uid}:{uid,...await adventureStore().prepareStart(options)});
+        const sent=await enqueue('adventureStart',data,id);
+        return (sent.results?.[id]||await retry(()=>writeOperation({action:'adventureStart',data,id}))).record;
+      }catch(error){
+        // flush can fail on another queued operation after this start committed.
+        // Recover the paid run before deciding that an intent can be discarded.
+        try{
+          const saved=await F.getDocFromServer(receiptRef(id));
+          if(saved.exists()){
+            const current=await F.getDocFromServer(walletRef());applyAccount(current.data());
+            return saved.data();
+          }
+        }catch{error.retryStart=true;throw error;}
+        error.retryStart=transient(error)||local.pending.some(op=>op.id===id&&op.action==='adventureStart');
+        throw error;
+      }
     },
+    async adventureRoster(){return adventureStore().roster();},
     async saveAdventureResult(result){
       result=E.clone(result); // Normalize data crossing the iframe realm before the SDK sees it.
       const id=result.id+'-result',data={uid,result};
@@ -2386,7 +2403,7 @@ function showAdventure(){
 }
 function installAdventureHost(){window.EmojinAdventureHost={
  status(){return {uid:cloud.uid,name:cloud.player?.name,balance:cloud.wallet.balance,hasPlayer:!!store?.emojins?.some(e=>e.ownerUid===cloud.uid&&!e.isNpc&&e.status==='active')};},
- start:id=>cloud.startAdventure(id),save:result=>cloud.saveAdventureResult(result),rankings:()=>cloud.adventureRankings(),personal:()=>cloud.adventurePersonal(),legend:()=>cloud.adventureLegend(),
+ start:(id,options)=>cloud.startAdventure(id,options),roster:()=>cloud.adventureRoster(),save:result=>cloud.saveAdventureResult(result),rankings:()=>cloud.adventureRankings(),personal:()=>cloud.adventurePersonal(),legend:()=>cloud.adventureLegend(),
  exit(){adventureFrame?.remove();adventureFrame=null;document.body.classList.remove('adventure-open');$('cityScreen').inert=false;refreshNav();$('adventureButton')?.focus();}
 };}
 function installSlotButton(){

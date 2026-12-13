@@ -25,7 +25,7 @@ async def main():
     page=await ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));await page.goto('http://127.0.0.1:'+str(server.server_address[1])+'/');await page.wait_for_selector('#bootScreen',state='hidden')
     await page.evaluate('mockCloud.wallet.balance=200');await page.locator('#adventureButton').tap();frame=page.frame_locator('#adventureFrame');await frame.locator('#start:enabled').wait_for()
     await frame.locator('body').evaluate("()=>{CONFIG.startDarkMs=CONFIG.startDropMs=CONFIG.startHoldMs=CONFIG.startExitMs=1;}")
-    await frame.locator('#start').tap();await frame.locator('.map-screen').wait_for()
+    await frame.locator('#start').tap();await frame.locator('[data-start-mode=mineRandom]:enabled').tap();await frame.locator('.map-screen').wait_for()
     await frame.locator('body').evaluate('''()=>{
      run.floor=10;run.level=6;run.xp=2;run.bombs=3;run.player.maxHp=run.player.baseMaxHp+5;run.player.currentHp=4;run.player.poisoned=true;run.player.cursedSlots=[0];run.map=generateFloor(10,run.pos);run.pos=run.map.goal;drawMap();window.originalSlots=run.player.slots.slice();
     }''')
